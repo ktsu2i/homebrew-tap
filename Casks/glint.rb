@@ -1,6 +1,6 @@
 cask "glint" do
-  version "0.12.0"
-  sha256 "5e5179e3787dca16f113264904aa29ba17b00f3b23c98167e4cdbb42057e64ff"
+  version "0.13.0"
+  sha256 "cf3a1ef99a52cf1369b53391c437bdc31cfbb6e59a9787ae46a1669f74a3777e"
 
   url "https://github.com/ktsu2i/glint/releases/download/v#{version}/Glint-#{version}-darwin-universal.zip"
   name "Glint"
