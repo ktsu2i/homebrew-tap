@@ -1,27 +1,27 @@
 class Fury < Formula
   desc "Task and pull request tracker for AI agents"
   homepage "https://github.com/ktsu2i/fury"
-  version "0.6.0"
+  version "0.6.1"
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/ktsu2i/fury/releases/download/v0.6.0/fury_0.6.0_darwin_arm64.tar.gz"
-      sha256 "d804523d082d9b85ef57bdc9041431ee80e5349c26d3436234023a8b6b48fcda"
+      url "https://github.com/ktsu2i/fury/releases/download/v0.6.1/fury_0.6.1_darwin_arm64.tar.gz"
+      sha256 "c72acbc445bc1821b42c864097652eb570a183f4bc9a3f45078c9694f7fa5a6c"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/ktsu2i/fury/releases/download/v0.6.0/fury_0.6.0_darwin_amd64.tar.gz"
-      sha256 "372687b39a7887538855156afdec916c15d6a253d9daa40836820e883861f04a"
+      url "https://github.com/ktsu2i/fury/releases/download/v0.6.1/fury_0.6.1_darwin_amd64.tar.gz"
+      sha256 "c9b150e8eb2db0b3b8919ca9cc67907dabde2c59320ff9bee727d9e82eff8e64"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
-      url "https://github.com/ktsu2i/fury/releases/download/v0.6.0/fury_0.6.0_linux_arm64.tar.gz"
-      sha256 "5e92b864578d111d63a580f3c49972e96ef42a17be2d2cb0166d0ebd985a9f3c"
+      url "https://github.com/ktsu2i/fury/releases/download/v0.6.1/fury_0.6.1_linux_arm64.tar.gz"
+      sha256 "2054ac25ce57f145fc426567aa3ef5dcdd655f736a1ac5bd91e810d296fcc4e7"
     end
     if Hardware::CPU.intel?
-      url "https://github.com/ktsu2i/fury/releases/download/v0.6.0/fury_0.6.0_linux_amd64.tar.gz"
-      sha256 "2e1ec69186e9386cf622cf57331148663b0f6ad52e94ad829b00f24f1adf5ab7"
+      url "https://github.com/ktsu2i/fury/releases/download/v0.6.1/fury_0.6.1_linux_amd64.tar.gz"
+      sha256 "c3a980ed6eeff0cf1641c8c96d9a23bab3e1fea5e8f0c36fae4cc5def4ac7529"
     end
   end
 
