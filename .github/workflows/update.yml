@@ -8,15 +8,16 @@ on:
 
 permissions: {}
 
-# cron と release からの dispatch が同じ update-formulae ブランチを同時に触らないようにする。
-concurrency:
-  group: update
-  cancel-in-progress: false
-
 jobs:
-  update:
-    runs-on: macos-latest
+  # macOS の runner が確保できなくても Formula を更新できるよう、Cask とは job を分けて Linux で動かす。
+  formulae:
+    runs-on: ubuntu-latest
     timeout-minutes: 30
+    # cron と release からの dispatch が同じ更新用ブランチを同時に触らないようにする。
+    # workflow 全体で直列にすると、macOS の runner 待ちが次の Formula の更新まで止めてしまう。
+    concurrency:
+      group: update-formulae
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -29,14 +30,20 @@ jobs:
         with:
           persist-credentials: false
 
+      # ubuntu の runner では Homebrew は入っているが PATH に無い。
+      - name: Add Homebrew to PATH
+        run: |
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "${GITHUB_PATH}"
+          echo "/home/linuxbrew/.linuxbrew/sbin" >> "${GITHUB_PATH}"
+
       - name: Install maltmill
         run: make depsdev
 
-      - name: Update formulae and casks
+      - name: Update formulae
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make update
+        run: make update-formulae
 
       - name: Tap the checked out repository
         env:
@@ -56,6 +63,64 @@ jobs:
             brew test "${TAP_OWNER}/tap/${name}"
           done
 
+      - name: Create pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: update-formulae
+          delete-branch: true
+          title: Update formulae to the latest releases
+          commit-message: "chore: update formulae to the latest releases"
+          body: |
+            `make update-formulae` (maltmill) の実行結果です。
+
+            同じ workflow 内で、Linux 上の `brew install` と `brew test` を通しています。
+            GITHUB_TOKEN で作成した pull request では test workflow が起動しないため、
+            検証は update workflow 側で完結させています。
+
+      # 上の install / test を通った変更だけがここに来るので、そのまま merge する。
+      # merge しないと `brew upgrade` から新しいバージョンが見えない。
+      - name: Merge pull request
+        if: steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "$GITHUB_REPOSITORY"
+
+  casks:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    # cron と release からの dispatch が同じ更新用ブランチを同時に触らないようにする。
+    concurrency:
+      group: update-casks
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update casks
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make update-casks
+
+      - name: Tap the checked out repository
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner=$(echo "${OWNER}" | tr '[:upper:]' '[:lower:]')
+          mkdir -p "$(brew --repository)/Library/Taps/${owner}"
+          ln -s "${GITHUB_WORKSPACE}" "$(brew --repository)/Library/Taps/${owner}/homebrew-tap"
+          echo "TAP_OWNER=${owner}" >> "${GITHUB_ENV}"
+
       - name: Install every cask
         run: |
           shopt -s nullglob
@@ -70,18 +135,18 @@ jobs:
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: update-formulae
+          branch: update-casks
           delete-branch: true
-          title: Update formulae and casks to the latest releases
-          commit-message: "chore: update formulae and casks to the latest releases"
+          title: Update casks to the latest releases
+          commit-message: "chore: update casks to the latest releases"
           body: |
-            `make update` (Formula は maltmill、Cask は `scripts/update-casks.sh`) の実行結果です。
+            `make update-casks` (`scripts/update-casks.sh`) の実行結果です。
 
-            同じ workflow 内で Formula は `brew install` と `brew test`、Cask は `brew install --cask` と `brew audit --cask` を通しています。
+            同じ workflow 内で `brew install --cask` と `brew audit --cask` を通しています。
             GITHUB_TOKEN で作成した pull request では test workflow が起動しないため、
             検証は update workflow 側で完結させています。
 
-      # 上の install / test / audit を通った変更だけがここに来るので、そのまま merge する。
+      # 上の install / audit を通った変更だけがここに来るので、そのまま merge する。
       # merge しないと `brew upgrade` から新しいバージョンが見えない。
       - name: Merge pull request
         if: steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated'
