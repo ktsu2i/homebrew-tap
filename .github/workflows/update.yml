@@ -9,12 +9,10 @@ on:
 permissions: {}
 
 jobs:
-  # macOS の runner が確保できなくても Formula を更新できるよう、Cask とは job を分けて Linux で動かす。
   formulae:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # cron と release からの dispatch が同じ更新用ブランチを同時に触らないようにする。
-    # workflow 全体で直列にすると、macOS の runner 待ちが次の Formula の更新まで止めてしまう。
     concurrency:
       group: update-formulae
       cancel-in-progress: false
@@ -30,7 +28,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # ubuntu の runner では Homebrew は入っているが PATH に無い。
       - name: Add Homebrew to PATH
         run: |
           echo "/home/linuxbrew/.linuxbrew/bin" >> "${GITHUB_PATH}"
@@ -91,7 +88,6 @@ jobs:
   casks:
     runs-on: macos-latest
     timeout-minutes: 30
-    # cron と release からの dispatch が同じ更新用ブランチを同時に触らないようにする。
     concurrency:
       group: update-casks
       cancel-in-progress: false
@@ -146,8 +142,6 @@ jobs:
             GITHUB_TOKEN で作成した pull request では test workflow が起動しないため、
             検証は update workflow 側で完結させています。
 
-      # 上の install / audit を通った変更だけがここに来るので、そのまま merge する。
-      # merge しないと `brew upgrade` から新しいバージョンが見えない。
       - name: Merge pull request
         if: steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated'
         env:
